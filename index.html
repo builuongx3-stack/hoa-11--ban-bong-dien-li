@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ion Reactor 11 – Cân bằng trong dung dịch</title>
+<style>
+:root{
+  --bg:#06152b;--panel:#0d2344;--line:#28527a;--text:#ecf7ff;--muted:#9fc3df;
+  --cyan:#26d9ff;--green:#49e58d;--yellow:#ffd35a;--red:#ff5c72;--purple:#ad7bff;
+}
+*{box-sizing:border-box} body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:var(--text);
+background:radial-gradient(circle at 20% 0%,#153d6b 0,#07172d 42%,#030b18 100%);min-height:100vh;overflow-x:hidden}
+button,select,input{font:inherit} button{cursor:pointer}
+#app{max-width:1180px;margin:auto;padding:14px}
+.topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;
+background:linear-gradient(135deg,#12365e,#0c2546);border:1px solid #2d5e89;border-radius:18px;box-shadow:0 10px 30px #0008}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;
+font-size:28px;background:linear-gradient(145deg,#1dd7ff,#6f70ff);box-shadow:0 0 22px #24c9ff66}
+.brand h1{font-size:clamp(19px,3vw,30px);margin:0}.brand small{color:#a8c9df}
+.stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.pill{padding:8px 11px;border-radius:999px;
+background:#071a31;border:1px solid #2d5e89;font-weight:700}.pill b{color:#58e8ff}
+.screen{display:none}.screen.active{display:block}
+.hero{margin-top:16px;padding:24px;border-radius:22px;background:linear-gradient(135deg,#102f56dd,#102342dd);
+border:1px solid #2d5e89;box-shadow:0 12px 36px #0007}
+.hero h2{font-size:clamp(26px,4vw,46px);margin:0 0 8px}.hero p{color:#b8d4e7;max-width:820px;line-height:1.6}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.card{position:relative;padding:18px;border-radius:20px;background:linear-gradient(160deg,#112e50,#0a1b34);
+border:1px solid #2b5a82;overflow:hidden;transition:.22s;min-height:225px}.card:hover{transform:translateY(-4px);border-color:#4cdcff}
+.card::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;right:-60px;top:-70px;background:#34dfff22}
+.card h3{font-size:22px;margin:8px 0}.card p{color:#acc9dc;min-height:65px}.levels{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 16px}
+.level-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#071a31;border:1px solid #3a6a91;color:#bfeaff;font-size:12px}
+.primary,.secondary,.danger{border:0;border-radius:12px;padding:11px 15px;font-weight:800;color:white}
+.primary{background:linear-gradient(135deg,#00a9e8,#6865ff);box-shadow:0 7px 18px #007bd04d}
+.secondary{background:#183b61;border:1px solid #39709a}.danger{background:linear-gradient(135deg,#ff596f,#d72f55)}
+.part-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 12px}
+.part-head h2{margin:0}.back{background:#122f51;color:#dff6ff;border:1px solid #346991;border-radius:12px;padding:9px 13px}
+.level-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.level-card{padding:16px;border-radius:18px;background:linear-gradient(145deg,#102d50,#091a32);border:1px solid #2e5b83}
+.level-card h3{margin:0 0 7px}.level-card p{color:#a9c7dc;min-height:48px}.tag{display:inline-block;padding:5px 8px;border-radius:8px;background:#0a1b32;border:1px solid #2b587f;color:#8feaff;font-size:12px;margin:3px}
+.game-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:14px}
+.lab{position:relative;border-radius:22px;overflow:hidden;border:1px solid #35688e;background:#071529;min-height:650px;box-shadow:inset 0 0 50px #0008}
+#gameCanvas{display:block;width:100%;height:650px;touch-action:none;background:
+radial-gradient(circle at 50% 20%,#183b5d 0,#0a203c 45%,#061225 100%)}
+.lab.warning #gameCanvas{animation:dangerBg .6s infinite alternate}
+@keyframes dangerBg{from{filter:hue-rotate(0deg) brightness(1)}to{filter:hue-rotate(-25deg) brightness(1.25)}}
+.flash{display:none;position:absolute;inset:0;pointer-events:none;border:8px solid #ff334e;box-shadow:inset 0 0 60px #ff163b}
+.lab.warning .flash{display:block;animation:flash .45s infinite alternate}@keyframes flash{from{opacity:.15}to{opacity:.9}}
+.banner{position:absolute;top:16px;left:50%;transform:translateX(-50%) scale(.8);opacity:0;z-index:5;
+padding:12px 22px;border-radius:14px;background:#7d1024e8;border:2px solid #ff8291;font-weight:900;letter-spacing:.6px;text-align:center}
+.banner.show{animation:banner 2s}@keyframes banner{0%{opacity:0;transform:translateX(-50%) scale(.8)}20%,75%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0}}
+.side{display:flex;flex-direction:column;gap:10px}.panel{padding:14px;border-radius:18px;background:linear-gradient(145deg,#102d50,#091a32);border:1px solid #2d5b82}
+.panel h3{margin:0 0 10px}.big{font-size:28px;font-weight:900;color:#65e6ff}.muted{color:#a7c5d9;font-size:14px;line-height:1.5}
+.progress{height:10px;background:#061326;border-radius:20px;overflow:hidden;border:1px solid #275276}.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#31e79b,#29c4ff,#ffcb50,#ff5268)}
+.legend{display:flex;flex-wrap:wrap;gap:7px}.legend span{display:inline-flex;align-items:center;gap:5px;font-size:12px;background:#07172c;padding:5px 7px;border-radius:8px;border:1px solid #244f75}
+.dot{width:13px;height:13px;border-radius:50%;display:inline-block}
+.help{line-height:1.55;color:#b7d3e4;font-size:14px}.help b{color:#fff}
+.overlay{position:absolute;inset:0;background:#03101ddd;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.overlay.show{display:flex}.result{max-width:520px;width:100%;padding:24px;border-radius:24px;text-align:center;background:linear-gradient(145deg,#12365e,#0a1c35);border:1px solid #3b7199}
+.result h2{font-size:32px;margin:0 0 10px}.result-score{font-size:58px;font-weight:1000;color:#58e6ff}
+.teacher-note{margin-top:18px;color:#8db2cb;text-align:center;font-size:13px}
+@media(max-width:900px){.parts{grid-template-columns:1fr}.game-layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.lab,#gameCanvas{min-height:560px;height:560px}}
+@media(max-width:580px){#app{padding:8px}.topbar{align-items:flex-start}.brand small{display:none}.logo{width:42px;height:42px}.stats{font-size:12px}.hero{padding:17px}.side{grid-template-columns:1fr}.lab,#gameCanvas{min-height:520px;height:520px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="topbar">
+  <div class="brand"><div class="logo">⚗️</div><div><h1>ION REACTOR 11</h1><small>Game ôn tập Cân bằng trong dung dịch</small></div></div>
+  <div class="stats"><span class="pill">Điểm: <b id="scoreTop">0</b></span><span class="pill">Chuỗi: <b id="comboTop">0</b></span></div>
+</header>
+
+<section id="home" class="screen active">
+ <div class="hero">
+  <h2>Phòng thí nghiệm phản ứng ion</h2>
+  <p>Bắn đúng bóng để phân loại chất điện li, tạo kết tủa hoặc giải phóng chất khí. Bóng cùng loại kết dính thành chùm; khi chùm bị phá, các bóng phía dưới mất điểm tựa sẽ rơi theo.</p>
+  <div class="parts">
+   <article class="card"><div style="font-size:38px">⚡</div><h3>Phần 1: Chất điện li</h3><p>Nhận biết chất không điện li, điện li mạnh, điện li yếu và hỗn hợp tổng hợp.</p><div class="levels"><span class="level-dot">1</span><span class="level-dot">2</span><span class="level-dot">3</span><span class="level-dot">4</span></div><button class="primary" onclick="openPart('electrolyte')">Chọn cấp độ</button></article>
+   <article class="card"><div style="font-size:38px">🧪</div><h3>Phần 2: Tạo kết tủa</h3><p>Ghép đúng cation và anion để tạo chất kết tủa theo quy tắc tan.</p><div class="levels"><span class="level-dot">1</span><span class="level-dot">2</span><span class="level-dot">3</span><span class="level-dot">4</span><span class="level-dot">5</span></div><button class="primary" onclick="openPart('precipitate')">Chọn cấp độ</button></article>
+   <article class="card"><div style="font-size:38px">💨</div><h3>Phần 3: Tạo chất khí</h3><p>Ghép các ion hoặc chất phù hợp để tạo CO₂, SO₂, H₂S và NH₃.</p><div class="levels"><span class="level-dot">1</span><span class="level-dot">2</span><span class="level-dot">3</span><span class="level-dot">4</span><span class="level-dot">5</span></div><button class="primary" onclick="openPart('gas')">Chọn cấp độ</button></article>
+  </div>
+ </div>
+ <div class="teacher-note">Thiết kế cho học sinh lớp 11 • Hỗ trợ chuột, cảm ứng và màn hình điện thoại</div>
+</section>
+
+<section id="levels" class="screen">
+ <div class="part-head"><div><h2 id="partTitle"></h2><div class="muted" id="partDesc"></div></div><button class="back" onclick="showScreen('home')">← Trang chủ</button></div>
+ <div id="levelGrid" class="level-grid"></div>
+</section>
+
+<section id="game" class="screen">
+ <div class="part-head"><div><h2 id="gameTitle">Level</h2><div class="muted" id="gameSubtitle"></div></div><button class="back" onclick="quitGame()">← Thoát trận</button></div>
+ <div class="game-layout">
+  <div class="lab" id="lab">
+   <canvas id="gameCanvas"></canvas><div class="flash"></div><div class="banner" id="banner"></div>
+   <div class="overlay" id="overlay"><div class="result"><div style="font-size:46px" id="resultIcon">🏆</div><h2 id="resultTitle">Hoàn thành!</h2><div class="result-score" id="resultScore">0</div><p id="resultText" class="muted"></p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="primary" onclick="restartGame()">Chơi lại</button><button class="secondary" onclick="returnLevels()">Chọn level</button></div></div></div>
+  </div>
+  <aside class="side">
+   <div class="panel"><h3>⏱ Thời gian</h3><div class="big"><span id="time">0</span>s</div><div class="progress"><i id="timeBar"></i></div></div>
+   <div class="panel"><h3>🚨 Giai đoạn</h3><div class="big" id="phase">Ổn định</div><div class="muted" id="speedText">Tốc độ rất chậm</div></div>
+   <div class="panel"><h3>🎯 Nhiệm vụ</h3><div id="mission" class="help"></div></div>
+   <div class="panel"><h3>🧬 Chú giải</h3><div id="legend" class="legend"></div></div>
+   <div class="panel"><h3>📘 Cách chơi</h3><div class="help">Di chuyển chuột/ngón tay để ngắm. <b>Nhấn hoặc chạm</b> để bắn. Ghép đúng phản ứng để phá bóng. Các bóng không còn nối với trần sẽ rơi theo dây chuyền; điểm của từng quả sẽ bay lên ngay trên bóng.</div></div>
+  </aside>
+ </div>
+</section>
+</div>
+
+<script>
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+const screens=[...document.querySelectorAll('.screen')];
+let W=800,H=650,DPR=1,raf=null,timer=null,state=null,currentPart='electrolyte',currentLevel=1;
+const COLORS={
+ // Ba nhóm chất điện li có ba màu nhận diện riêng.
+ "Không điện li":"#A78BFA","Điện li mạnh":"#22D3EE","Điện li yếu":"#FACC15",
+ // Mỗi ion sử dụng một màu riêng, không dùng chung màu với ion khác.
+ "Ag+":"#E2E8F0",      // bạc sáng
+ "Pb2+":"#64748B",     // xám chì
+ "Ba2+":"#2563EB",     // xanh lam đậm
+ "Cu2+":"#06B6D4",     // xanh cyan
+ "Fe3+":"#F97316",     // cam sắt
+ "Mg2+":"#EC4899",     // hồng đậm
+ "Ca2+":"#84CC16",     // xanh chanh
+ "Cl-":"#22C55E",      // xanh lá
+ "SO4^2-":"#8B5CF6",   // tím
+ "OH-":"#F59E0B",      // vàng cam
+ "CO3^2-":"#14B8A6",   // xanh ngọc
+ "S^2-":"#A16207",     // nâu vàng
+ "H+":"#EF4444",       // đỏ
+ "NH4+":"#4F46E5",     // chàm
+ "HCO3-":"#0EA5E9",    // xanh da trời
+ "SO3^2-":"#D946EF"    // tím hồng
+};
+const SUB={
+ non:["C₂H₅OH","C₆H₁₂O₆","C₁₂H₂₂O₁₁","H₂","O₂","N₂","CO₂"],
+ strong:["HCl","HNO₃","H₂SO₄","NaOH","KOH","Ba(OH)₂","NaCl","KNO₃","CuSO₄"],
+ weak:["CH₃COOH","H₂CO₃","H₂S","HF","NH₃·H₂O","H₂O"]
+};
+const SUB_COLORS={
+ // Chất không điện li
+ "C₂H₅OH":"#A78BFA","C₆H₁₂O₆":"#F472B6","C₁₂H₂₂O₁₁":"#C084FC",
+ "H₂":"#94A3B8","O₂":"#38BDF8","N₂":"#818CF8","CO₂":"#6B7280",
+ // Chất điện li mạnh
+ "HCl":"#EF4444","HNO₃":"#F97316","H₂SO₄":"#EAB308",
+ "NaOH":"#22C55E","KOH":"#10B981","Ba(OH)₂":"#14B8A6",
+ "NaCl":"#0EA5E9","KNO₃":"#2563EB","CuSO₄":"#06B6D4",
+ // Chất điện li yếu
+ "CH₃COOH":"#FB7185","H₂CO₃":"#A3E635","H₂S":"#CA8A04",
+ "HF":"#2DD4BF","NH₃·H₂O":"#8B5CF6","H₂O":"#60A5FA"
+};
+
+const PRECIP={
+ "Ag+|Cl-":"AgCl↓","Pb2+|Cl-":"PbCl₂↓","Ba2+|SO4^2-":"BaSO₄↓","Pb2+|SO4^2-":"PbSO₄↓",
+ "Cu2+|OH-":"Cu(OH)₂↓","Fe3+|OH-":"Fe(OH)₃↓","Mg2+|OH-":"Mg(OH)₂↓",
+ "Ca2+|CO3^2-":"CaCO₃↓","Ba2+|CO3^2-":"BaCO₃↓","Pb2+|CO3^2-":"PbCO₃↓",
+ "Ag+|CO3^2-":"Ag₂CO₃↓","Cu2+|CO3^2-":"CuCO₃↓","Ag+|S^2-":"Ag₂S↓",
+ "Pb2+|S^2-":"PbS↓","Cu2+|S^2-":"CuS↓","Fe3+|S^2-":"Fe₂S₃↓"
+};
+const GAS={
+ "H+|HCO3-":"CO₂↑ + H₂O","H+|CO3^2-":"CO₂↑ + H₂O","H+|SO3^2-":"SO₂↑ + H₂O",
+ "H+|S^2-":"H₂S↑","NH4+|OH-":"NH₃↑ + H₂O"
+};
+const levelData={
+ electrolyte:[
+  {name:"🌱 Level 1: Khởi động phân tử",desc:"Chất không điện li",speed:1.1,fixed:true,items:["Không điện li"]},
+  {name:"⚡ Level 2: Điện li mạnh",desc:"Axit mạnh, bazơ mạnh và muối tan",speed:1.45,fixed:true,items:["Điện li mạnh"]},
+  {name:"💧 Level 3: Điện li yếu",desc:"Axit yếu, bazơ yếu và nước",speed:1.8,fixed:true,items:["Điện li yếu"]},
+  {name:"🔄 Level 4: Hỗn hợp điện li",desc:"Phân loại tổng hợp – tốc độ tăng dần",speed:1.1,fixed:false,items:["Không điện li","Điện li mạnh","Điện li yếu"]}
+ ],
+ precipitate:[
+  {name:"⚪ Level 1: Silver Lab",desc:"AgCl và PbCl₂",speed:1.1,fixed:true,ions:["Ag+","Pb2+","Cl-"]},
+  {name:"⚪ Level 2: Sulfate Lab",desc:"BaSO₄ và PbSO₄",speed:1.45,fixed:true,ions:["Ba2+","Pb2+","SO4^2-"]},
+  {name:"🔵 Level 3: Hydroxide Lab",desc:"Cu(OH)₂, Fe(OH)₃, Mg(OH)₂",speed:1.8,fixed:true,ions:["Cu2+","Fe3+","Mg2+","OH-"]},
+  {name:"🟤 Level 4: Carbonate Lab",desc:"CaCO₃, BaCO₃ và các carbonate ít tan",speed:2.25,fixed:true,ions:["Ca2+","Ba2+","Pb2+","CO3^2-"]},
+  {name:"🔥 Level 5: Master Precipitation Reactor",desc:"Tổng hợp toàn bộ ion – tốc độ tăng dần",speed:1.1,fixed:false,ions:["Ag+","Pb2+","Ba2+","Cu2+","Fe3+","Mg2+","Ca2+","Cl-","SO4^2-","OH-","CO3^2-","S^2-"]}
+ ],
+ gas:[
+  {name:"🌫 Level 1: Carbon Dioxide Lab",desc:"Tạo khí CO₂",speed:1.1,fixed:true,ions:["H+","HCO3-","CO3^2-"]},
+  {name:"☁ Level 2: Sulfur Dioxide Lab",desc:"Tạo khí SO₂",speed:1.45,fixed:true,ions:["H+","SO3^2-"]},
+  {name:"🟡 Level 3: Hydrogen Sulfide Lab",desc:"Tạo khí H₂S",speed:1.8,fixed:true,ions:["H+","S^2-"]},
+  {name:"🔷 Level 4: Ammonia Lab",desc:"Tạo khí NH₃",speed:2.25,fixed:true,ions:["NH4+","OH-"]},
+  {name:"🚀 Level 5: Gas Evolution Reactor",desc:"CO₂, SO₂, H₂S, NH₃ – áp suất tăng dần",speed:1.1,fixed:false,ions:["H+","HCO3-","CO3^2-","SO3^2-","S^2-","NH4+","OH-"]}
+ ]
+};
+function showScreen(id){screens.forEach(s=>s.classList.toggle('active',s.id===id))}
+function openPart(part){
+ currentPart=part;const names={electrolyte:"⚡ PHẦN 1: CHẤT ĐIỆN LI",precipitate:"🧪 PHẦN 2: BẮN BÓNG TẠO KẾT TỦA",gas:"💨 PHẦN 3: BẮN BÓNG TẠO CHẤT KHÍ"};
+ const desc={electrolyte:"Phân loại chất theo mức độ điện li.",precipitate:"Vận dụng quy tắc tan và phương trình ion rút gọn.",gas:"Nhận biết các phản ứng tạo chất khí trong dung dịch."};
+ document.getElementById('partTitle').textContent=names[part];document.getElementById('partDesc').textContent=desc[part];
+ const grid=document.getElementById('levelGrid');grid.innerHTML='';
+ levelData[part].forEach((x,i)=>{let d=document.createElement('article');d.className='level-card';
+ d.innerHTML=`<h3>${x.name}</h3><p>${x.desc}</p><span class="tag">${x.fixed?'Tốc độ cố định':'Tăng tốc theo thời gian'}</span><br><br><button class="primary">Bắt đầu</button>`;
+ d.querySelector('button').onclick=()=>startGame(part,i+1);grid.appendChild(d)});
+ showScreen('levels')
+}
+function resize(){
+ const r=canvas.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize);
+function startGame(part,level){
+ currentPart=part;currentLevel=level;showScreen('game');resize();
+ const cfg=levelData[part][level-1];
+ document.getElementById('gameTitle').textContent=cfg.name;document.getElementById('gameSubtitle').textContent=cfg.desc;
+ document.getElementById('overlay').classList.remove('show');document.getElementById('lab').classList.remove('warning');
+ state={cfg,score:0,combo:0,time:0,running:true,balls:[],shot:null,particles:[],aim:{x:W/2,y:0},launcher:{x:W/2,y:H-38},radius:34,rows:4,cols:Math.max(6,Math.floor(W/72)),lastDrop:0,target:1800,scorePops:[],wave:1,wavePending:false,targetType:part==='electrolyte'?(level===4?['Không điện li','Điện li mạnh','Điện li yếu'][Math.floor(Math.random()*3)]:cfg.items[0]):null};
+ seedBoard();nextShot();updateUI();buildLegend();updateMission();
+ clearInterval(timer);timer=setInterval(()=>{if(!state.running)return;state.time++;phaseUpdate();updateUI();if(state.time>=100)finish(true)},1000);
+ cancelAnimationFrame(raf);loop();
+}
+function pool(){
+ if(currentPart==='electrolyte') return ['Không điện li','Điện li mạnh','Điện li yếu'];
+ return state.cfg.ions;
+}
+function priorityPool(){
+ if(currentPart==='electrolyte') return [state.targetType];
+ if(currentPart==='precipitate'){
+  const priorities=[['Ag+','Pb2+','Cl-'],['Ba2+','Pb2+','SO4^2-'],['Cu2+','Fe3+','Mg2+','OH-'],['Ca2+','Ba2+','Pb2+','CO3^2-'],state.cfg.ions];
+  return priorities[currentLevel-1]||state.cfg.ions;
+ }
+ if(currentPart==='gas'){
+  const priorities=[['H+','HCO3-','CO3^2-'],['H+','SO3^2-'],['H+','S^2-'],['NH4+','OH-'],state.cfg.ions];
+  return priorities[currentLevel-1]||state.cfg.ions;
+ }
+ return pool();
+}
+function randomItem(){
+ let all=pool(),preferred=priorityPool();
+ // Vòng đầu ưu tiên bóng đúng; qua mỗi vòng, bóng nhiễu tăng dần.
+ const preferredRate=Math.max(.36,.72-(state.wave-1)*.09);
+ let p=Math.random()<preferredRate?preferred:all;
+ return p[Math.floor(Math.random()*p.length)];
+}
+function seedBoard(){
+ const r=state.radius,gap=r*2+3;state.balls=[];
+ for(let row=0;row<state.rows;row++){
+  let offset=row%2?r:0;
+  for(let col=0;col<state.cols;col++){
+   let x=r+5+offset+col*gap;if(x>W-r-5)continue;
+   let chance=row===0?.58:.72;if(Math.random()<chance)state.balls.push(makeBall(x,42+row*(r*1.72),randomItem(),row,col));
+  }
+ }
+}
+function makeBall(x,y,type,row=0,col=0){
+ const b={x,y,type,row,col,r:state.radius,vy:0,falling:false,dead:false};
+ if(currentPart==='electrolyte' && type!=='Mục tiêu'){
+  const arr=type==="Không điện li"?SUB.non:type==="Điện li mạnh"?SUB.strong:SUB.weak;
+  b.sub=arr[Math.floor(Math.random()*arr.length)];
+ }
+ return b;
+}
+function labelFor(t){
+ const map={"Ag+":"Ag⁺","Pb2+":"Pb²⁺","Ba2+":"Ba²⁺","Cu2+":"Cu²⁺","Fe3+":"Fe³⁺","Mg2+":"Mg²⁺","Ca2+":"Ca²⁺","Cl-":"Cl⁻","SO4^2-":"SO₄²⁻","OH-":"OH⁻","CO3^2-":"CO₃²⁻","S^2-":"S²⁻","H+":"H⁺","NH4+":"NH₄⁺","HCO3-":"HCO₃⁻","SO3^2-":"SO₃²⁻"};
+ return map[t]||t;
+}
+function randomShotIon(){
+ // Riêng phần kết tủa và tạo khí: ion trên quả bóng bắn được chọn ngẫu nhiên,
+ // độc lập với tỉ lệ ưu tiên dùng để tạo chùm bóng trên bảng.
+ const ions=[...(state.cfg.ions||[])];
+ if(!ions.length)return randomItem();
+ // Ưu tiên một ion ngẫu nhiên đang có ít nhất một đối tác phản ứng trên bảng,
+ // giúp mỗi lượt bắn đều có cơ hội tạo sản phẩm nhưng vẫn hoàn toàn ngẫu nhiên.
+ const available=ions.filter(ion=>state.balls.some(b=>!b.dead&&!b.falling&&reactive(ion,b.type)));
+ const choices=available.length?available:ions;
+ return choices[Math.floor(Math.random()*choices.length)];
+}
+function nextShot(){
+ const type=currentPart==='electrolyte'?'Mục tiêu':randomShotIon();
+ state.shot=makeBall(state.launcher.x,state.launcher.y,type);
+ state.shot.r=31;state.shot.moving=false;
+}
+function getSpeed(){
+ if(state.cfg.fixed)return state.cfg.speed;
+ let t=state.time;if(t<15)return 1.1;if(t<30)return 1.45;if(t<45)return 1.85;if(t<60)return 2.35;return 3.0;
+}
+function phaseUpdate(){
+ let t=state.time,name="Warm-up Phase",speed="Rất chậm",danger=false,msg="";
+ if(currentPart==='electrolyte'){if(t<20){name="Molecular Start";speed="Rất chậm"}else if(t<40){name="Ionization";speed="Chậm"}else if(t<60){name="Conductivity";speed="Trung bình"}else if(t<80){name="Acceleration";speed="Nhanh";danger=true}else{name="Maximum Current";speed="Rất nhanh";danger=true}}
+ else if(currentPart==='precipitate'){if(t<15){name="Warm-up Phase";speed="Rất chậm"}else if(t<30){name="Active Phase";speed="Chậm"}else if(t<45){name="Reaction Phase";speed="Trung bình"}else if(t<60){name="Critical Phase";speed="Nhanh";danger=true;msg="⚠ CRITICAL PHASE!"}else{name="Chain Reaction";speed="Rất nhanh";danger=true;msg="⚠ CHAIN REACTION ACTIVATED!"}}
+ else {if(t<15){name="Stable Reaction";speed="Rất chậm"}else if(t<30){name="Increasing Pressure";speed="Chậm"}else if(t<45){name="High Pressure";speed="Trung bình"}else if(t<60){name="Overload";speed="Nhanh";danger=true;msg="⚠ PRESSURE OVERLOAD!"}else{name="Explosion Mode";speed="Rất nhanh";danger=true;msg="⚠ EXPLOSION MODE!"}}
+ document.getElementById('phase').textContent=(state.cfg.fixed?"Tốc độ cố định":name)+` • Vòng ${state.wave}`;document.getElementById('speedText').textContent="Tốc độ "+(state.cfg.fixed?fixedName(state.cfg.speed):speed);
+ document.getElementById('lab').classList.toggle('warning',danger&&!state.cfg.fixed);
+ if(currentPart==='electrolyte'&&currentLevel===4&&t>0&&t%20===0){let opts=['Không điện li','Điện li mạnh','Điện li yếu'].filter(x=>x!==state.targetType);state.targetType=opts[Math.floor(Math.random()*opts.length)];showBanner('🎯 MỤC TIÊU MỚI: '+state.targetType.toUpperCase());updateMission();}
+ if(msg&&[45,60].includes(t))showBanner(msg);
+}
+function fixedName(s){return s<1.2?"rất chậm":s<1.6?"chậm":s<2?"trung bình":"nhanh"}
+function pointsPerBall(){let s=getSpeed();return s<1.6?10:s<2.35?20:30}
+function showBanner(txt){let b=document.getElementById('banner');b.textContent=txt;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');beep(120,0.25,'sawtooth')}
+function updateUI(){
+ document.getElementById('scoreTop').textContent=state?state.score:0;document.getElementById('comboTop').textContent=state?state.combo:0;
+ if(!state)return;document.getElementById('time').textContent=state.time;document.getElementById('timeBar').style.width=Math.min(100,state.time)+'%';document.getElementById('speedText').title='Mỗi bóng rơi: '+pointsPerBall()+' điểm';
+}
+function updateMission(){
+ let m="";
+ if(currentPart==='electrolyte')m=`<b>Vòng ${state.wave} – Yêu cầu: Bắn vào ${state.targetType}</b><br>Chùm bóng luôn có đủ ba nhóm. Sau mỗi lần dọn sạch bảng, số bóng khác yêu cầu tăng lên và tốc độ rơi nhanh hơn. Bắn đúng sẽ làm rơi cụm bóng cùng loại; bắn sai không được điểm.`;
+ if(currentPart==='precipitate')m=`<b>Vòng ${state.wave} – Ghép cation với anion tạo kết tủa.</b><br>Sau mỗi lần dọn sạch bảng, bóng nhiễu tăng và bóng rơi nhanh hơn. Ví dụ: Ag⁺ + Cl⁻ → AgCl↓. Mỗi bóng rơi được <b>${pointsPerBall()} điểm</b>.`;
+ if(currentPart==='gas')m=`<b>Vòng ${state.wave} – Ghép đúng tác chất tạo khí.</b><br>Sau mỗi lần dọn sạch bảng, bóng nhiễu tăng và bóng rơi nhanh hơn. Ví dụ: H⁺ + HCO₃⁻ → CO₂↑ + H₂O. Mỗi bóng rơi được <b>${pointsPerBall()} điểm</b>.`;
+ document.getElementById('mission').innerHTML=m;
+}
+function buildLegend(){
+ let el=document.getElementById('legend');el.innerHTML='';
+ if(currentPart==='electrolyte'){
+  [...SUB.non,...SUB.strong,...SUB.weak].forEach(t=>{let s=document.createElement('span');s.innerHTML=`<i class="dot" style="background:${SUB_COLORS[t]||'#55d8ff'}"></i>${t}`;el.appendChild(s)});
+ }else{
+  pool().forEach(t=>{let s=document.createElement('span');s.innerHTML=`<i class="dot" style="background:${COLORS[t]||'#55d8ff'}"></i>${labelFor(t)}`;el.appendChild(s)});
+ }
+}
+canvas.addEventListener('pointermove',e=>{if(!state)return;let r=canvas.getBoundingClientRect();state.aim.x=e.clientX-r.left;state.aim.y=e.clientY-r.top});
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();shoot()});
+function shoot(){
+ if(!state||!state.running||!state.shot||state.shot.moving)return;
+ let dx=state.aim.x-state.launcher.x,dy=state.aim.y-state.launcher.y;if(dy>-30)dy=-120;
+ let len=Math.hypot(dx,dy);state.shot.vx=dx/len*6.8;state.shot.vy=dy/len*6.8;state.shot.moving=true;beep(300,.04,'sine')
+}
+function step(){
+ if(!state||!state.running)return;
+ let s=state.shot;if(s&&s.moving){
+  s.x+=s.vx;s.y+=s.vy;if(s.x<s.r||s.x>W-s.r){s.vx*=-1;s.x=Math.max(s.r,Math.min(W-s.r,s.x))}
+  let hit=null;if(s.y<s.r+8)hit={ceiling:true};else for(let b of state.balls){if(!b.dead&&!b.falling&&Math.hypot(s.x-b.x,s.y-b.y)<s.r+b.r-4){hit=b;break}}
+  if(hit){attachShot(hit)}
+ }
+ const fallBoost=1+(state.wave-1)*.18;
+ for(let b of state.balls){if(b.falling){b.vy+=.22*fallBoost;b.y+=b.vy*fallBoost;if(b.y>H+50)b.dead=true}}
+ state.balls=state.balls.filter(b=>!b.dead);
+ if(!state.wavePending && state.balls.length===0){state.wavePending=true;setTimeout(nextWave,650)}
+ if(state.balls.filter(b=>!b.falling).some(b=>b.y>H-125))finish(false);
+}
+function attachShot(hit){
+ let s=state.shot;s.moving=false;
+ if(currentPart==='electrolyte'){
+  if(hit.ceiling){beep(140,.12,'square');state.combo=0;nextShot();return}
+  resolve(s,hit);nextShot();return;
+ }
+ if(hit.ceiling){s.y=s.r+8;s.x=Math.round(s.x/(s.r*2+3))*(s.r*2+3)+s.r}
+ else {let a=Math.atan2(s.y-hit.y,s.x-hit.x);s.x=hit.x+Math.cos(a)*(s.r*2);s.y=hit.y+Math.sin(a)*(s.r*2)}
+ state.balls.push(s);resolve(s,hit.ceiling?null:hit);nextShot();
+}
+function pairKey(a,b){return [a,b].sort((x,y)=>{const cat=z=>z.endsWith('+')||z.includes('2+')||z.includes('3+')?0:1;return cat(x)-cat(y)}).join('|')}
+function reactive(a,b){
+ let k=pairKey(a,b);if(currentPart==='precipitate')return PRECIP[k]||null;if(currentPart==='gas')return GAS[k]||null;return null;
+}
+function neighbors(ball,rad=76){return state.balls.filter(b=>b!==ball&&!b.dead&&!b.falling&&Math.hypot(ball.x-b.x,ball.y-b.y)<rad)}
+function resolve(s,hit){
+ let removed=[];
+ if(currentPart==='electrolyte'&&hit){
+  if(hit.type===state.targetType){
+   let stack=[hit],seen=new Set();while(stack.length){let b=stack.pop();if(seen.has(b)||b.type!==hit.type)continue;seen.add(b);removed.push(b);neighbors(b).forEach(n=>stack.push(n))}
+   showBanner('✓ ĐÚNG: '+state.targetType.toUpperCase());
+  }
+ }else if(hit){
+  let product=reactive(s.type,hit.type);
+  if(product){removed=[s,hit];neighbors(hit).filter(b=>b.type===hit.type).slice(0,4).forEach(b=>removed.push(b));neighbors(s).filter(b=>b.type===s.type).slice(0,4).forEach(b=>removed.push(b));showReaction(product)}
+ }
+ if(removed.length){
+  let unique=[...new Set(removed)];unique.forEach(b=>{b.dead=true;burst(b.x,b.y,COLORS[b.type]||'#fff')});
+  let n=unique.length,ppb=pointsPerBall();state.combo++;state.score+=n*ppb;unique.forEach((b,i)=>flyScore(b.x,b.y,ppb,i*55));showBanner(`+${n*ppb} điểm (${n} bóng × ${ppb})`);beep(820,.10,'sine');setTimeout(dropFloating,120);
+ }else{state.combo=0;showBanner('✗ CHƯA ĐÚNG YÊU CẦU');beep(140,.12,'square')}
+ updateUI();
+}
+function showReaction(product){showBanner("✓ "+product)}
+function dropFloating(){
+ let alive=state.balls.filter(b=>!b.dead&&!b.falling),anchored=new Set(),queue=alive.filter(b=>b.y<=state.radius*2.1);
+ queue.forEach(b=>anchored.add(b));while(queue.length){let b=queue.shift();alive.forEach(n=>{if(!anchored.has(n)&&Math.hypot(b.x-n.x,b.y-n.y)<76){anchored.add(n);queue.push(n)}})}
+ let fallingBalls=[];const waveFall=1+(state.wave-1)*.18;alive.forEach(b=>{if(!anchored.has(b)){b.falling=true;b.vy=(.6+Math.random()*1.2)*waveFall;fallingBalls.push(b)}});
+ let dropped=fallingBalls.length;if(dropped){let ppb=pointsPerBall(),bonus=dropped*ppb;state.score+=bonus;fallingBalls.forEach((b,i)=>flyScore(b.x,b.y,ppb,i*45));showBanner(`CHAIN DROP +${bonus} (${dropped} bóng × ${ppb})`);beep(520,.18,'triangle')}
+ updateUI();
+}
+
+function nextWave(){
+ if(!state||!state.running)return;
+ state.wave++;
+ state.wavePending=false;
+ // Ở màn hỗn hợp điện li, đổi mục tiêu để học sinh tiếp tục phân loại.
+ if(currentPart==='electrolyte'&&currentLevel===4){
+  const opts=['Không điện li','Điện li mạnh','Điện li yếu'].filter(x=>x!==state.targetType);
+  state.targetType=opts[Math.floor(Math.random()*opts.length)];
+ }
+ // Từ vòng sau tăng nhẹ số hàng, nhưng vẫn giữ bóng lớn và không quá dày.
+ state.rows=Math.min(6,4+Math.floor((state.wave-1)/2));
+ seedBoard();
+ nextShot();
+ updateMission();
+ buildLegend();
+ const distractor=Math.round((1-Math.max(.36,.72-(state.wave-1)*.09))*100);
+ showBanner(`🔄 VÒNG ${state.wave}: BÓNG NHIỄU ${distractor}% • RƠI NHANH HƠN`);
+ beep(660,.18,'triangle');
+}
+
+function addRow(){
+ if(!state.running)return;let r=state.radius,gap=r*2+3;state.balls.forEach(b=>{if(!b.falling)b.y+=r*1.72});
+ for(let col=0;col<state.cols;col++){let x=r+5+col*gap;if(x<W-r-5&&Math.random()<.62)state.balls.push(makeBall(x,42,randomItem()))}
+}
+function flyScore(x,y,points,delay=0){
+ setTimeout(()=>{
+  if(!state)return;
+  state.scorePops.push({x,y,text:'+'+points,life:58,maxLife:58,vy:-1.05});
+ },delay);
+}
+function burst(x,y,c){for(let i=0;i<10;i++)state.particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:25,c})}
+function drawBall(b){
+ let g=ctx.createRadialGradient(b.x-8,b.y-10,3,b.x,b.y,b.r);
+ let c=b.type==='Mục tiêu'?'#ffffff':(currentPart==='electrolyte'?(SUB_COLORS[randomSubForType(b)]||COLORS[b.type]||'#50d8ff'):(COLORS[b.type]||'#50d8ff'));
+ g.addColorStop(0,'#fff');g.addColorStop(.18,c);g.addColorStop(1,'#16283f');
+ ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#ffffff66';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#06101e';ctx.font=`700 ${b.type.length>10?10:13}px Segoe UI`;ctx.textAlign='center';ctx.textBaseline='middle';
+ let text=b.type==='Mục tiêu'?'🎯':(currentPart==='electrolyte'?randomSubForType(b):labelFor(b.type));ctx.fillText(text,b.x,b.y);
+}
+function randomSubForType(b){
+ if(!b.sub){let arr=b.type==="Không điện li"?SUB.non:b.type==="Điện li mạnh"?SUB.strong:SUB.weak;b.sub=arr[Math.floor(Math.random()*arr.length)]}return b.sub;
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ // lab lines
+ ctx.strokeStyle='#3c7aa733';ctx.lineWidth=1;for(let y=50;y<H;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ state.balls.forEach(drawBall);
+ for(let p of state.particles){ctx.globalAlpha=p.life/25;ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();p.x+=p.vx;p.y+=p.vy;p.life--}ctx.globalAlpha=1;state.particles=state.particles.filter(p=>p.life>0);
+ for(let p of state.scorePops){
+  let k=p.life/p.maxLife;ctx.globalAlpha=Math.min(1,k*1.7);
+  ctx.font='900 22px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineWidth=5;ctx.strokeStyle='#08213a';ctx.strokeText(p.text,p.x,p.y);
+  ctx.fillStyle='#ffe66d';ctx.fillText(p.text,p.x,p.y);
+  p.y+=p.vy;p.life--;
+ }
+ ctx.globalAlpha=1;state.scorePops=state.scorePops.filter(p=>p.life>0);
+ // Vẽ bệ phóng trước để không che quả bóng đang chờ bắn
+ ctx.fillStyle='#173c60';ctx.beginPath();ctx.arc(state.launcher.x,state.launcher.y+22,44,Math.PI,0);ctx.fill();
+ ctx.strokeStyle='#63dcff88';ctx.lineWidth=2;ctx.stroke();
+ let s=state.shot;if(s){
+  if(!s.moving){
+   // Nâng bóng lên trên bệ phóng để toàn bộ công thức ion luôn nhìn thấy rõ
+   s.x=state.launcher.x;s.y=state.launcher.y-9;
+   let dx=state.aim.x-state.launcher.x,dy=Math.min(-30,state.aim.y-state.launcher.y),len=Math.hypot(dx,dy);dx/=len;dy/=len;
+   ctx.setLineDash([7,8]);ctx.strokeStyle='#fff8';ctx.beginPath();ctx.moveTo(state.launcher.x,state.launcher.y-10);ctx.lineTo(state.launcher.x+dx*150,state.launcher.y-10+dy*150);ctx.stroke();ctx.setLineDash([])
+  }
+  drawBall(s)
+  // Nhãn ion lớn, tương phản cao ngay dưới bóng bắn
+  if(!s.moving){
+   const ionText=currentPart==='electrolyte'?randomSubForType(s):labelFor(s.type);
+   ctx.font='800 16px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle';
+   const tw=ctx.measureText(ionText).width+24, bx=state.launcher.x-tw/2, by=state.launcher.y+31;
+   ctx.fillStyle='#03101ee8';ctx.beginPath();ctx.roundRect(bx,by,tw,30,10);ctx.fill();
+   ctx.strokeStyle='#76e7ff';ctx.lineWidth=1.5;ctx.stroke();
+   ctx.fillStyle='#ffffff';ctx.fillText(ionText,state.launcher.x,by+15);
+  }
+ }
+ ctx.fillStyle='#83eaff';ctx.font='700 11px Segoe UI';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText("ION ĐANG BẮN",state.launcher.x,state.launcher.y+75);
+}
+function loop(){if(!state)return;step();draw();if(state.running&&performance.now()-state.lastDrop>Math.max(5200,14500/getSpeed())){addRow();state.lastDrop=performance.now()}raf=requestAnimationFrame(loop)}
+function finish(win){
+ if(!state||!state.running)return;state.running=false;clearInterval(timer);document.getElementById('overlay').classList.add('show');
+ let s=state.score;document.getElementById('resultScore').textContent=s+" điểm";document.getElementById('resultIcon').textContent=win?"🏆":"🧯";
+ document.getElementById('resultTitle').textContent=win?"Hoàn thành phản ứng!":"Phòng thí nghiệm quá tải!";
+ let rank=s>=8000?"Xuất sắc – phản xạ nhanh và kiến thức vững.":s>=4000?"Tốt – em đã nhận biết phần lớn phản ứng.":"Hãy chơi lại và chú ý quy tắc điện li, quy tắc tan và phản ứng tạo khí.";
+ document.getElementById('resultText').textContent=rank;beep(win?920:110,.5,win?'sine':'sawtooth')
+}
+function restartGame(){startGame(currentPart,currentLevel)}
+function returnLevels(){clearInterval(timer);if(state)state.running=false;openPart(currentPart)}
+function quitGame(){clearInterval(timer);if(state)state.running=false;openPart(currentPart)}
+let audioCtx=null;function beep(freq,dur,type){try{audioCtx=audioCtx||new (AudioContext||webkitAudioContext)();let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.08,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.start();o.stop(audioCtx.currentTime+dur)}catch(e){}}
+</script>
+</body>
+</html>
